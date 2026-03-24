@@ -37,7 +37,7 @@ android.sdk = 34
 android.ndk = 25b
 android.archs = arm64-v8a,x86_64
 
-android.permissions = INTERNET,POST_NOTIFICATIONS,RECEIVE_BOOT_COMPLETED,SCHEDULE_EXACT_ALARM,FOREGROUND_SERVICE,WAKE_LOCK
+android.permissions = INTERNET,POST_NOTIFICATIONS,RECEIVE_BOOT_COMPLETED,SCHEDULE_EXACT_ALARM,USE_EXACT_ALARM,FOREGROUND_SERVICE,FOREGROUND_SERVICE_DATA_SYNC,WAKE_LOCK,VIBRATE
 android.enable_androidx = True
 
 # Network security config to allow cleartext traffic to localhost
