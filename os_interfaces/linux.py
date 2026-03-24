@@ -197,7 +197,6 @@ class LinuxTimerManager(TimerManager):
     return (
       "[Unit]\n"
       f"Description={self.app_name} timer {base}\n"
-      f"After={unit}.service\n"
       "\n[Timer]\n"
       f"OnCalendar={on_calendar}\n"
       "Persistent=true\n"
