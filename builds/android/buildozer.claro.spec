@@ -44,7 +44,7 @@ android.enable_androidx = True
 p4a.extra_args = --extra-manifest-application-arguments='android:networkSecurityConfig="@xml/network_security_config"'
 
 # Needed for NotificationCompat on Android 13+.
-android.gradle_dependencies = androidx.core:core:1.12.0,androidx.security:security-crypto:1.0.0
+android.gradle_dependencies = androidx.core:core:1.12.0,androidx.security:security-crypto:1.1.0,com.google.crypto.tink:tink-android:1.10.0
 
 [buildozer]
 log_level = 2
