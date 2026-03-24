@@ -34,6 +34,7 @@ export function Toast({ id, message, fullMessage, onClose }: ToastProps) {
         cursor: "pointer",
         display: "flex",
         flexDirection: "column",
+        maxWidth: "calc(100vw - 2rem)",
       }}
       onClick={() => fullMessage && setIsExpanded(!isExpanded)}
     >
@@ -44,13 +45,14 @@ export function Toast({ id, message, fullMessage, onClose }: ToastProps) {
           justifyContent: "space-between",
         }}
       >
-        <div style={{ flex: 1, paddingRight: "0.5rem" }}>
+        <div style={{ flex: 1, paddingRight: "0.5rem", minWidth: 0 }}>
           <p
             style={{
               fontSize: "0.875rem",
               fontWeight: 500,
               color: "white",
               margin: 0,
+              wordBreak: "break-word",
             }}
           >
             {message}
@@ -68,6 +70,8 @@ export function Toast({ id, message, fullMessage, onClose }: ToastProps) {
                 color: "white",
                 whiteSpace: "pre-wrap",
                 wordBreak: "break-word",
+                maxWidth: "100%",
+                overflowWrap: "break-word",
               }}
             >
               {fullMessage}
