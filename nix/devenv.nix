@@ -116,7 +116,7 @@
             ABI="''${3:-x86_64}"
             DEVICE="''${4:-pixel_5}"
 
-            IMG="system-images;android-''${API};google_apis_playstore;''${ABI}"
+            IMG="system-images;android-''${API};google_apis;''${ABI}"
             SDK_ROOT="''${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
 
             # Locate avdmanager (prefer cmdline-tools latest, then 11.0, then PATH)
@@ -306,7 +306,7 @@
           # 34 = Android 14, 33 = Android 13. 
           # Keeping 34 is recommended for new apps.
           platforms.version = [ "34" "35" ]; 
-          systemImageTypes = [ "google_apis_playstore" ];
+          systemImageTypes = [ "google_apis_playstore" "google_apis" ];
           abis = [ "arm64-v8a" "x86_64" ];
           cmake.version = [ "3.22.1" ];
           # 11.0 is the current latest stable version of cmdline-tools
