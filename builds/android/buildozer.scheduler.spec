@@ -29,7 +29,7 @@ android.sdk = 34
 android.ndk = 25b
 android.archs = arm64-v8a,x86_64
 
-android.permissions = POST_NOTIFICATIONS,RECEIVE_BOOT_COMPLETED,SCHEDULE_EXACT_ALARM,USE_EXACT_ALARM,WAKE_LOCK
+android.permissions = POST_NOTIFICATIONS,RECEIVE_BOOT_COMPLETED,SCHEDULE_EXACT_ALARM,WAKE_LOCK
 android.enable_androidx = True
 android.gradle_dependencies = androidx.core:core:1.12.0
 

@@ -28,26 +28,34 @@ logger = logging.getLogger(__name__)
 
 
 def main() -> None:
-  notification_name = os.environ.get("PYTHON_SERVICE_ARGUMENT", "")
-  logger.info("Notifier service started for '%s'", notification_name)
-  if not notification_name:
-    logger.error("No notification name provided, stopping")
-    return
-
-  os_impl = OSImplementations(
-    notification_manager_cls=AndroidNotificationManager,
-    timer_manager_cls=AndroidTimerManager,
-    manage_keys_cls=AndroidManageKeys,
-  )
+  logger.info("=== NOTIFIER SERVICE STARTING ===")
   try:
+    notification_name = os.environ.get("PYTHON_SERVICE_ARGUMENT", "")
+    logger.info("Notifier service started for '%s'", notification_name)
+
+    if not notification_name:
+      logger.error("No notification name provided, stopping")
+      return
+
+    os_impl = OSImplementations(
+      notification_manager_cls=AndroidNotificationManager,
+      timer_manager_cls=AndroidTimerManager,
+      manage_keys_cls=AndroidManageKeys,
+    )
+
+    logger.info("About to fire notification for '%s'", notification_name)
     asyncio.run(fire_notification(notification_name, _android_config_path(), os_impl))
+    logger.info("Notification fired successfully")
   except Exception:
     logger.exception("Notifier service failed")
   finally:
-    from jnius import autoclass  # type: ignore
+    try:
+      from jnius import autoclass
 
-    autoclass("org.kivy.android.PythonService").mService.stopSelf()
-    logger.info("Notifier service stopped")
+      autoclass("org.kivy.android.PythonService").mService.stopSelf()
+      logger.info("=== NOTIFIER SERVICE STOPPED ===")
+    except Exception as e:
+      logger.error("Failed to stop service: %s", e)
 
 
 if __name__ == "__main__":
