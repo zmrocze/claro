@@ -38,7 +38,7 @@ async def main(os_impl: OSImplementations | None = None) -> None:
     description="Send a system notification using a named prompt from the notification schedule config."
   )
   parser.add_argument(
-    "notification-name",
+    "notification_name",
     help="Name of the notification to trigger (must exist in notification_schedule.yaml)",
   )
   args = parser.parse_args()
@@ -53,7 +53,7 @@ async def main(os_impl: OSImplementations | None = None) -> None:
   done_event = asyncio.Event()
 
   session_id = await fire_notification(
-    notification_name=getattr(args, "notification-name"),
+    notification_name=args.notification_name,
     config_path=config_path,
     os_impl=os_impl,
     on_clicked=lambda: (_open_app_on_click(session_id), done_event.set()),
