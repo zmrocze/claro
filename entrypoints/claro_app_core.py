@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import logging
 import os
-import sys
 import threading
 import time
 from pathlib import Path
@@ -52,8 +51,12 @@ def _start_backend_server(frontend_path: Path, os_impl: OSImplementations) -> No
       access_log=True,
     )
   except Exception:
+    import traceback
+
+    tb = traceback.format_exc()
+    print(f"[CLARO-DEBUG] EXCEPTION in backend thread:\n{tb}")
     logger.exception("Failed to start backend server")
-    sys.exit(1)
+    # keep thread alive so main thread can detect failure via health-check
 
 
 def _wait_for_backend(timeout: int = 10) -> bool:
