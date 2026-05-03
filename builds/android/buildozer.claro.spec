@@ -7,7 +7,7 @@ source.dir = ../..
 source.include_exts = py,js,jsx,ts,tsx,html,css,json,yaml,toml
 source.exclude_dirs = .git,__pycache__,node_modules,build,venv,.devenv,.windsurf,.android,docs,documentations,notes,test,builds,claro.egg-info,python-for-android-moved-from-platform-slash-python-for-android,~,result,result-2,result2
 source.exclude_patterns = setup.py,pyproject.toml,uv.lock,package-lock.json,frontend/src/**/*,frontend/components.json,frontend/eslint.config.js,frontend/openapi-ts.config.ts,frontend/package-lock.json,frontend/package.json,frontend/postcss.config.js,frontend/tailwind.config.js,frontend/tsconfig*.json,frontend/vite.config.ts,init_zep.py
-source.include_patterns = main.py,claro_platform.py,__init__.py,entrypoints/**/*,backend/**/*,os_interfaces/**/*,remember/**/*,notification/**/*,notification_schedule/**/*,frontend/dist/**/*,builds/android/.env.android
+source.include_patterns = main.py,claro_platform.py,__init__.py,entrypoints/**/*,backend/**/*,os_interfaces/**/*,remember/**/*,notification/**/*,notification_schedule/**/*,frontend/dist/**/*,.env.android
 
 # IMPORTANT: buildozer expects a module in the source tree, not a repo-root script.
 # We provide a minimal Android entrypoint in builds/android/.
@@ -37,7 +37,7 @@ android.sdk = 34
 android.ndk = 25b
 android.archs = arm64-v8a,x86_64
 
-android.permissions = INTERNET,POST_NOTIFICATIONS,RECEIVE_BOOT_COMPLETED,SCHEDULE_EXACT_ALARM,USE_EXACT_ALARM,FOREGROUND_SERVICE,FOREGROUND_SERVICE_DATA_SYNC,WAKE_LOCK,VIBRATE
+android.permissions = INTERNET,POST_NOTIFICATIONS,RECEIVE_BOOT_COMPLETED,SCHEDULE_EXACT_ALARM,FOREGROUND_SERVICE,FOREGROUND_SERVICE_DATA_SYNC,WAKE_LOCK,VIBRATE
 android.enable_androidx = True
 
 # Network security config to allow cleartext traffic to localhost

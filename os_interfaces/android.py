@@ -46,12 +46,10 @@ PasswordTransformationMethod = autoclass(
 )
 JavaString = autoclass("java.lang.String")
 
-ACTION_CLICK = "com.claro.NOTIFICATION_CLICKED"
-ACTION_DISMISS = "com.claro.NOTIFICATION_DISMISSED"
 CHANNEL_ID = "claro-general"
 
-SERVICE_SCHEDULER = "org.claro.claro.ServiceScheduler"
-SERVICE_NOTIFIER = "org.claro.claro.ServiceNotifier"
+SERVICE_SCHEDULER = "Scheduler"
+SERVICE_NOTIFIER = "Notifier"
 ComponentName = autoclass("android.content.ComponentName")
 
 
@@ -67,11 +65,9 @@ def setup_android_env() -> None:
   try:
     from android.storage import app_storage_path  # type: ignore
 
-    env_file = Path(app_storage_path()) / "app" / "builds" / "android" / ".env.android"
+    env_file = Path(app_storage_path()) / "app" / ".env.android"
   except Exception:
-    env_file = Path(
-      "/data/user/0/org.claro.claro/files/app/builds/android/.env.android"
-    )
+    env_file = Path("/data/user/0/org.claro.claro/files/app/.env.android")
   if env_file.exists():
     os.environ["CLARO_DOTENV_PATH"] = str(env_file)
 
@@ -89,6 +85,7 @@ def _android_config_path() -> Path:
 def _flags(base: int | None = None) -> int:
   flag_immutable = PendingIntent.FLAG_IMMUTABLE
   flag_update = PendingIntent.FLAG_UPDATE_CURRENT
+  # Android 12+ requires FLAG_IMMUTABLE or FLAG_MUTABLE
   return (base or 0) | flag_immutable | flag_update
 
 
@@ -98,39 +95,46 @@ def _ensure_channel(ctx, manager) -> None:
   channel = NotificationChannel(
     CHANNEL_ID,
     "Claro",
-    NotificationManagerJava.IMPORTANCE_DEFAULT,
+    NotificationManagerJava.IMPORTANCE_HIGH,
   )
+  channel.enableVibration(True)
   manager.createNotificationChannel(channel)
 
 
-class _NotificationReceiver(PythonJavaClass):
-  __javainterfaces__ = ["android/content/BroadcastReceiver"]
-  __javacontext__ = "app"
-
-  def __init__(self, on_clicked: Optional[Callable], on_dismissed: Optional[Callable]):
-    super().__init__()
-    self.on_clicked = on_clicked
-    self.on_dismissed = on_dismissed
-
-  @java_method("(Landroid/content/Context;Landroid/content/Intent;)V")
-  def onReceive(self, _context, intent):
-    try:
-      action = intent.getAction()
-      if action == ACTION_CLICK and self.on_clicked:
-        self.on_clicked()
-      elif action == ACTION_DISMISS and self.on_dismissed:
-        self.on_dismissed()
-    except Exception:  # pragma: no cover - defensive
-      logger.exception("Notification callback failed")
+def _get_service_class(ctx, service_name: str) -> str:
+  """Resolve the full service class name for a p4a service."""
+  package_name = ctx.getPackageName()
+  # p4a service classes are typically [package].Service[Name]
+  return f"{package_name}.Service{service_name}"
 
 
-def _service_intent(ctx, service_class: str, argument: str = "") -> Any:
+def _service_intent(ctx, service_name: str, argument: str = "") -> Any:
   """Create an Intent targeting a p4a foreground service."""
+  service_class = _get_service_class(ctx, service_name)
   intent = Intent()
   intent.setComponent(ComponentName(ctx.getPackageName(), service_class))
-  intent.putExtra("pythonServiceArgument", argument)
-  intent.putExtra("serviceTitle", "Claro")
-  intent.putExtra("serviceDescription", "Running scheduled task")
+
+  files_dir = ctx.getFilesDir().getAbsolutePath()
+  app_root = JavaString(str(files_dir) + "/app")
+
+  intent.putExtra("androidPrivate", files_dir)
+  intent.putExtra("androidArgument", app_root)
+  intent.putExtra("serviceEntrypoint", JavaString("service"))
+  intent.putExtra("pythonName", JavaString("python"))
+  intent.putExtra("pythonHome", app_root)
+  intent.putExtra(
+    "pythonPath", JavaString(str(app_root) + ":" + str(app_root) + "/lib")
+  )
+  intent.putExtra("serviceStartAsForeground", JavaString("true"))
+  intent.putExtra("pythonServiceArgument", JavaString(argument if argument else ""))
+  intent.putExtra("serviceTitle", JavaString("Claro"))
+  intent.putExtra("serviceDescription", JavaString("Running scheduled task"))
+
+  if BuildVersion.SDK_INT >= 34:
+    # ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC = 1
+    intent.putExtra("foregroundServiceType", 1)
+
+  logger.info(f"Created service intent with argument: '{argument}'")
   return intent
 
 
@@ -329,27 +333,15 @@ class AndroidNotificationManager(NotificationManager):
     on_clicked: Optional[Callable] = None,
     on_dismissed: Optional[Callable] = None,
   ) -> None:
-    receiver = _NotificationReceiver(on_clicked, on_dismissed)
-    f = IntentFilter()
-    f.addAction(ACTION_CLICK)
-    f.addAction(ACTION_DISMISS)
-    self.ctx.registerReceiver(receiver, f)
-
     notification_id = _rand_request_code()
     icon = self.ctx.getApplicationInfo().icon or AndroidRDrawable.ic_dialog_info
 
     click_intent = Intent(self.ctx, PythonActivity)
-    click_intent.setAction(ACTION_CLICK)
-    click_intent.putExtra("notification_id", notification_id)
-    click_pi = PendingIntent.getBroadcast(
-      self.ctx, notification_id, click_intent, _flags()
+    click_intent.setFlags(
+      Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP
     )
-
-    dismiss_intent = Intent(self.ctx, PythonActivity)
-    dismiss_intent.setAction(ACTION_DISMISS)
-    dismiss_intent.putExtra("notification_id", notification_id)
-    dismiss_pi = PendingIntent.getBroadcast(
-      self.ctx, notification_id + 1, dismiss_intent, _flags()
+    click_pi = PendingIntent.getActivity(
+      self.ctx, notification_id, click_intent, _flags()
     )
 
     builder = (
@@ -358,10 +350,9 @@ class AndroidNotificationManager(NotificationManager):
       .setContentTitle(title)
       .setContentText(body)
       .setAutoCancel(True)
-      .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+      .setPriority(NotificationCompat.PRIORITY_HIGH)
       .setDefaults(NotificationCompat.DEFAULT_ALL)
       .setContentIntent(click_pi)
-      .setDeleteIntent(dismiss_pi)
     )
 
     self.manager.notify(notification_id, builder.build())
@@ -388,11 +379,26 @@ class AndroidTimerManager(TimerManager):
     target = _pick_datetime(timer_config.timing)
     trigger_at = max(_millis(target), _millis(datetime.now()) + 1000)
     notification_name = timer_config.args[0] if timer_config.args else ""
+
+    logger.info("=== SCHEDULING ALARM ===")
+    logger.info(f"Target time: {target.isoformat()}")
+    logger.info(f"Trigger timestamp (ms): {trigger_at}")
+    logger.info(f"Current timestamp (ms): {_millis(datetime.now())}")
+    logger.info(f"Notification name: {notification_name}")
+    logger.info(f"Service class: {SERVICE_NOTIFIER}")
+
     intent = _service_intent(self.ctx, SERVICE_NOTIFIER, notification_name)
+    logger.info(f"Intent created: {intent}")
+    logger.info(f"Intent component: {intent.getComponent()}")
+    logger.info(f"Intent argument: {intent.getStringExtra('pythonServiceArgument')}")
+
     request_code = _rand_request_code()
+    logger.info(f"Request code: {request_code}")
+
     self._schedule_alarm(intent, request_code, trigger_at)
     timer_id = f"alarm-{request_code}"
     logger.info("Scheduled notifier service %s at %s", timer_id, target.isoformat())
+    logger.info("=== ALARM SCHEDULED ===")
     return timer_id
 
   def schedule_daily(
