@@ -80,6 +80,7 @@ class LinuxNotificationManager(NotificationManager):
     body: str,
     on_clicked: Optional[Callable] = None,
     on_dismissed: Optional[Callable] = None,
+    click_url: Optional[str] = None,
   ) -> None:
     """Create and show a notification using desktop-notifier
 

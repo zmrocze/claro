@@ -57,7 +57,10 @@ def _context():
   activity = PythonActivity.mActivity
   if activity is not None:
     return activity.getApplicationContext()
-  return autoclass("org.kivy.android.PythonService").mService.getApplicationContext()
+  service = autoclass("org.kivy.android.PythonService").mService
+  if service is None:
+    raise RuntimeError("No Android activity or service available")
+  return service.getApplicationContext()
 
 
 def setup_android_env() -> None:
@@ -332,14 +335,20 @@ class AndroidNotificationManager(NotificationManager):
     body: str,
     on_clicked: Optional[Callable] = None,
     on_dismissed: Optional[Callable] = None,
+    click_url: Optional[str] = None,
   ) -> None:
     notification_id = _rand_request_code()
     icon = self.ctx.getApplicationInfo().icon or AndroidRDrawable.ic_dialog_info
 
-    click_intent = Intent(self.ctx, PythonActivity)
+    click_intent = Intent()
+    click_intent.setClassName(self.ctx.getPackageName(), "org.kivy.android.PythonActivity")
     click_intent.setFlags(
       Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP
     )
+    if click_url and click_url.startswith("claro://"):
+      session_id = click_url.replace("claro://", "")
+      click_intent.putExtra("session_id", JavaString(session_id))
+      logger.info("Notification click will open session %s", session_id)
     click_pi = PendingIntent.getActivity(
       self.ctx, notification_id, click_intent, _flags()
     )

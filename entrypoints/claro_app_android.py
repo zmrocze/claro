@@ -5,6 +5,7 @@ Injects Android OS interfaces into the shared pywebview+backend bootstrap.
 
 from __future__ import annotations
 
+import logging
 import os
 from pathlib import Path
 
@@ -36,6 +37,22 @@ def _frontend_path() -> Path:
 FRONTEND_PATH = _frontend_path()
 
 
+def _get_session_id_from_intent() -> str | None:
+  try:
+    from jnius import autoclass  # type: ignore
+
+    activity = autoclass("org.kivy.android.PythonActivity").mActivity
+    if activity is not None:
+      intent = activity.getIntent()
+      if intent is not None:
+        session_id = intent.getStringExtra("session_id")
+        if session_id:
+          return str(session_id)
+  except Exception:
+    logging.getLogger(__name__).exception("Failed to read session_id from intent")
+  return None
+
+
 def main() -> None:
   os_impl = OSImplementations(
     notification_manager_cls=AndroidNotificationManager,
@@ -46,7 +63,8 @@ def main() -> None:
   _request_permissions()
   _test_notifications(os_impl)
 
-  run_pywebview_app(frontend_path=FRONTEND_PATH, os_impl=os_impl)
+  session_id = _get_session_id_from_intent()
+  run_pywebview_app(frontend_path=FRONTEND_PATH, os_impl=os_impl, session_id=session_id)
 
 
 def _request_permissions() -> None:

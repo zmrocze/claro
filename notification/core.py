@@ -65,7 +65,11 @@ async def fire_notification(
   display_text = response[:200] + ("..." if len(response) > 200 else "")
   notifier = os_impl.notification_manager(app_name="Carlo")
   await notifier.create_notification(
-    title="Carlo", body=display_text, on_clicked=on_clicked, on_dismissed=on_dismissed
+    title="Carlo",
+    body=display_text,
+    on_clicked=on_clicked,
+    on_dismissed=on_dismissed,
+    click_url=f"claro://{session_id}",
   )
   logger.info("Notification created successfully")
   return session_id

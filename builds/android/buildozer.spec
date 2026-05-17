@@ -1,1 +1,1 @@
-/home/zmrocze/code/python/claro/builds/android/buildozer.claro.spec
+/home/zmrocze/code/python/claro/builds/android/buildozer.scheduler.spec

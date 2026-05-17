@@ -44,8 +44,10 @@ def main() -> None:
     )
 
     logger.info("About to fire notification for '%s'", notification_name)
-    asyncio.run(fire_notification(notification_name, _android_config_path(), os_impl))
-    logger.info("Notification fired successfully")
+    session_id = asyncio.run(
+      fire_notification(notification_name, _android_config_path(), os_impl)
+    )
+    logger.info("Notification fired successfully, session_id=%s", session_id)
   except Exception:
     logger.exception("Notifier service failed")
   finally:
