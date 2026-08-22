@@ -63,6 +63,7 @@ async def fire_notification(
   session_manager.add_message(session_id=session_id, content=response, role="assistant")
 
   display_text = response[:200] + ("..." if len(response) > 200 else "")
+  logger.info(f"Creating notification with body: {display_text[:50]}...")
   notifier = os_impl.notification_manager(app_name="Carlo")
   await notifier.create_notification(
     title="Carlo",
@@ -71,5 +72,5 @@ async def fire_notification(
     on_dismissed=on_dismissed,
     click_url=f"claro://{session_id}",
   )
-  logger.info("Notification created successfully")
+  logger.info("Notification created successfully (returned from create_notification)")
   return session_id

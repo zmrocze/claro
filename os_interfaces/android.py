@@ -80,9 +80,30 @@ def _android_config_path() -> Path:
   try:
     from android.storage import app_storage_path  # type: ignore
 
-    return Path(app_storage_path()) / "notification_schedule.yaml"
+    path = Path(app_storage_path()) / "notification_schedule.yaml"
+    if path.exists():
+      logger.info("Found config at primary app storage: %s", path)
+      return path
   except Exception:
-    return Path("/data/user/0/org.claro.claro/files/notification_schedule.yaml")
+    pass
+
+  # Fallback to absolute paths for all known package names
+  packages = [
+    "org.claro.claro",
+    "org.claro.claro_scheduler",
+    "org.claro.claro_notifier",
+  ]
+  for pkg in packages:
+    # Try both files/ and files/app/
+    for sub in ["files", "files/app"]:
+      path = Path(f"/data/user/0/{pkg}/{sub}/notification_schedule.yaml")
+      if path.exists():
+        logger.info("Found config at fallback path: %s", path)
+        return path
+
+  fallback = Path("/data/user/0/org.claro.claro/files/app/notification_schedule.yaml")
+  logger.warning("No config found, using ultimate fallback: %s", fallback)
+  return fallback
 
 
 def _flags(base: int | None = None) -> int:
@@ -94,14 +115,23 @@ def _flags(base: int | None = None) -> int:
 
 def _ensure_channel(ctx, manager) -> None:
   if BuildVersion.SDK_INT < 26:
+    logger.info("Android < 8.0, no notification channel needed")
     return
-  channel = NotificationChannel(
-    CHANNEL_ID,
-    "Claro",
-    NotificationManagerJava.IMPORTANCE_HIGH,
-  )
-  channel.enableVibration(True)
-  manager.createNotificationChannel(channel)
+  try:
+    logger.info("Ensuring notification channel '%s' exists", CHANNEL_ID)
+    # Use importance HIGH to ensure it shows as a heads-up notification
+    channel = NotificationChannel(
+      CHANNEL_ID,
+      "Claro",
+      NotificationManagerJava.IMPORTANCE_HIGH,
+    )
+    channel.setDescription("General notifications for Claro")
+    channel.enableVibration(True)
+    channel.enableLights(True)
+    manager.createNotificationChannel(channel)
+    logger.info("Notification channel '%s' ensured and created", CHANNEL_ID)
+  except Exception as e:
+    logger.error("CRITICAL: Failed to create notification channel: %s", e)
 
 
 def _get_service_class(ctx, service_name: str) -> str:
@@ -337,11 +367,18 @@ class AndroidNotificationManager(NotificationManager):
     on_dismissed: Optional[Callable] = None,
     click_url: Optional[str] = None,
   ) -> None:
+    logger.info("AndroidNotificationManager.create_notification started")
     notification_id = _rand_request_code()
-    icon = self.ctx.getApplicationInfo().icon or AndroidRDrawable.ic_dialog_info
+    try:
+      icon = self.ctx.getApplicationInfo().icon or AndroidRDrawable.ic_dialog_info
+      logger.info("Using icon: %s", icon)
+    except Exception as e:
+      logger.warning("Failed to get app icon, using default: %s", e)
+      icon = AndroidRDrawable.ic_dialog_info
 
+    logger.info("Setting up click intent for main app package: org.claro.claro")
     click_intent = Intent()
-    click_intent.setClassName(self.ctx.getPackageName(), "org.kivy.android.PythonActivity")
+    click_intent.setClassName("org.claro.claro", "org.kivy.android.PythonActivity")
     click_intent.setFlags(
       Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP
     )
@@ -349,10 +386,13 @@ class AndroidNotificationManager(NotificationManager):
       session_id = click_url.replace("claro://", "")
       click_intent.putExtra("session_id", JavaString(session_id))
       logger.info("Notification click will open session %s", session_id)
+
+    logger.info("Creating PendingIntent with request code %s", notification_id)
     click_pi = PendingIntent.getActivity(
       self.ctx, notification_id, click_intent, _flags()
     )
 
+    logger.info("Building notification with channel ID: %s", CHANNEL_ID)
     builder = (
       NotificationCompatBuilder(self.ctx, CHANNEL_ID)
       .setSmallIcon(icon)
@@ -364,8 +404,13 @@ class AndroidNotificationManager(NotificationManager):
       .setContentIntent(click_pi)
     )
 
-    self.manager.notify(notification_id, builder.build())
-    logger.info("Notification %s created", notification_id)
+    try:
+      logger.info("Calling notificationManager.notify(%s)", notification_id)
+      self.manager.notify(notification_id, builder.build())
+      logger.info("Notification %s notify call completed", notification_id)
+    except Exception as e:
+      logger.error("CRITICAL: Java notify call failed: %s", e)
+      raise
 
 
 class AndroidTimerManager(TimerManager):
