@@ -24,8 +24,10 @@ logger = logging.getLogger(__name__)
 
 def _open_app_on_click(session_id: str) -> None:
   try:
-    subprocess.Popen(
+    # subprocess.run waits for xdg-open to finish its job
+    subprocess.run(
       ["xdg-open", f"claro://{session_id}"],
+      check=True,  # Raises an error if xdg-open fails
       stdout=subprocess.DEVNULL,
       stderr=subprocess.DEVNULL,
     )
