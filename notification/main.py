@@ -31,6 +31,7 @@ def _open_app_on_click(session_id: str) -> None:
       check=True,
       capture_output=True,
     )
+    logger.info(f"Opened app (xdg-open) with session_id: {session_id}")
   except Exception as e:
     logger.error(f"Failed to open app: {e}")
 
@@ -64,6 +65,7 @@ async def main(os_impl: OSImplementations | None = None) -> None:
 
   logger.info("Waiting for notification interaction...")
   await done_event.wait()
+  await asyncio.sleep(2)  # wait a moment for the app to open before exiting
   logger.info("Notification interaction complete, exiting")
 
 
