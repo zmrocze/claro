@@ -24,12 +24,12 @@ logger = logging.getLogger(__name__)
 
 def _open_app_on_click(session_id: str) -> None:
   try:
-    # subprocess.run waits for xdg-open to finish its job
+    # Use systemd-run to escape the timer's cgroup.
+    # This guarantees the app survives when Python exits.
     subprocess.run(
-      ["xdg-open", f"claro://{session_id}"],
-      check=True,  # Raises an error if xdg-open fails
-      stdout=subprocess.DEVNULL,
-      stderr=subprocess.DEVNULL,
+      ["systemd-run", "--user", "--background", "xdg-open", f"claro://{session_id}"],
+      check=True,
+      capture_output=True,
     )
   except Exception as e:
     logger.error(f"Failed to open app: {e}")
