@@ -8,6 +8,7 @@ Usage:
 import argparse
 import asyncio
 import logging
+import os
 import subprocess
 from pathlib import Path
 
@@ -24,14 +25,36 @@ logger = logging.getLogger(__name__)
 
 def _open_app_on_click(session_id: str) -> None:
   try:
-    # Use systemd-run to escape the timer's cgroup.
-    # This guarantees the app survives when Python exits.
-    subprocess.run(
-      ["systemd-run", "--user", "--background", "xdg-open", f"claro://{session_id}"],
-      check=True,
-      capture_output=True,
-    )
+    cmd = [
+      "systemd-run",
+      "--user",
+      # CRITICAL: Prevent systemd from killing the app when xdg-open exits
+      "-p",
+      "KillMode=process",
+    ]
+
+    critical_vars = [
+      "DISPLAY",
+      "WAYLAND_DISPLAY",
+      "XDG_CURRENT_DESKTOP",
+      "DBUS_SESSION_BUS_ADDRESS",
+      "XDG_DATA_DIRS",
+      "PATH",
+    ]
+
+    for var in critical_vars:
+      val = os.environ.get(var)
+      if val:
+        cmd.append(f"--setenv={var}={val}")
+
+    cmd.extend(["xdg-open", f"claro://{session_id}"])
+
+    subprocess.run(cmd, check=True, capture_output=True, text=True)
     logger.info(f"Opened app (xdg-open) with session_id: {session_id}")
+  except subprocess.CalledProcessError as e:
+    logger.error(
+      f"systemd-run failed with code {e.returncode}, STDOUT: {e.stdout.strip()}, STDERR: {e.stderr.strip()}!"
+    )
   except Exception as e:
     logger.error(f"Failed to open app: {e}")
 
